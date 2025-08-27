@@ -1,0 +1,104 @@
+﻿@{
+    ViewData["Title"] = "Download Page";
+}
+
+<div class="mb-2">
+    <div class="d-flex justify-content-between">
+        <h1>Download</h1>
+        <div>
+            <button id="btnExportExcel" class="btn btn-success">Download Excel</button>
+            <button id="btnExportPdf" class="btn btn-danger">Download PDF</button>
+        </div>
+    </div>
+</div>
+
+<div id="dataGrid"></div>
+
+@* libs *@
+<script src="~/lib/excel/exceljs.min.js"></script>
+<script src="~/lib/excel/FileSaver.min.js"></script>
+<script src="~/lib/pdf/jspdf.umd.min.js"></script>
+<script src="~/lib/pdf/jspdf.plugin.autotable.min.js"></script>
+
+@section Scripts {
+    <script>
+        $(function () {
+          const grid = $("#dataGrid").dxDataGrid({
+            dataSource: DevExpress.data.AspNet.createStore({
+              key: "Id",
+              loadUrl: "/Employee/GetList"
+            }),
+            keyExpr: "Id",
+            groupPanel: { visible: false },
+            filterRow: { visible: true },
+            searchPanel: { visible: false },
+            sorting: { mode: "multiple" },
+            rowAlternationEnabled: true,
+            showRowLines: true,
+            focusedRowEnabled: true,
+            selection: { mode: "single" },
+            showBorders: true,
+            paging: { pageSize: 20 },
+            pager: {
+              visible: true,
+              displayMode: "compact",
+              showPageSizeSelector: true,
+              allowedPageSizes: [20, 50, 100, "all"],
+              showInfo: true,
+              showNavigationButtons: true
+            },
+            columns: [
+              {
+                caption: "No",
+                allowExporting: false,     // biar kolom nomor tidak ikut di-export
+                cellTemplate: (cell, info) => cell.text(info.row.loadIndex + 1),
+                width: 50,
+                alignment: "center",
+                allowSorting: false,
+                allowFiltering: false
+              },
+              { dataField: "NIK", caption: "NIK", alignment: "center" },
+              { dataField: "Name", caption: "Name", alignment: "center" },
+              { dataField: "Grade", caption: "Grade", alignment: "center" },
+              { dataField: "Department", caption: "Department", alignment: "center" },
+              { dataField: "Division", caption: "Division", alignment: "center" },
+              { dataField: "Salary", caption: "Salary", alignment: "center" }
+            ]
+          }).dxDataGrid("instance");
+
+         $("#btnExportExcel").on("click", async function () {
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet("Employees");
+
+            await DevExpress.excelExporter.exportDataGrid({
+              component: grid,
+              worksheet,
+              autoFilterEnabled: true,
+              customizeCell: ({ gridCell, excelCell }) => {
+                if (gridCell && gridCell.rowType === "data" && gridCell.column.dataField === "Salary") {
+                  excelCell.numFmt = "#,##0";
+                }
+              }
+            });
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            saveAs(new Blob([buffer], { type: "application/octet-stream" }), "Employees.xlsx");
+          });
+
+          $("#btnExportPdf").on("click", function () {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            DevExpress.pdfExporter.exportDataGrid({
+              jsPDFDocument: doc,
+              component: grid,
+              customizeCell: ({ gridCell, pdfCell }) => {
+                if (gridCell.rowType === "header") { pdfCell.font = { style: "bold" }; }
+              }
+            }).then(() => {
+              doc.save("Employees.pdf");
+            });
+          });
+        });
+    </script>
+}

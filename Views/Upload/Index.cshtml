@@ -1,0 +1,177 @@
+﻿@{
+    ViewData["Title"] = "Upload Page";
+}
+
+<div class="mb-2">
+    <div class="d-flex justify-content-between">
+        <h1>Upload</h1>
+        <div>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadModal">
+                Upload Excel
+            </button>
+            <button id="deleteBtn" class="btn btn-danger" onclick="Delete()">
+                Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content p-3">
+            <div class="modal-header">
+                <h5 class="modal-title" id="uploadModalLabel">Upload Excel</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="dropZone" class="border border-primary rounded d-flex align-items-center justify-content-center"
+                     style="height: 200px; cursor: pointer;">
+                    <span class="text-muted">Drag & Drop file Excel di sini atau klik untuk memilih</span>
+                    <input type="file" id="excelUpload" accept=".xls,.xlsx" style="display:none;" />
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="dataGrid"></div>
+
+@section Scripts {
+    <script>
+            var selectedRowId = null;
+
+            $(document).ready(function () {
+                var dropZone = $("#dropZone");
+                var fileInput = $("#excelUpload");
+
+
+                dropZone.on("click", function () {
+                         fileInput[0].click();
+                });
+
+                 dropZone.on("dragover", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.addClass("bg-light");
+                });
+
+                dropZone.on("dragleave", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.removeClass("bg-light");
+                });
+
+                dropZone.on("drop", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.removeClass("bg-light");
+
+                    var file = e.originalEvent.dataTransfer.files[0];
+                    if (file) uploadFile(file);
+                });
+
+                fileInput.on("change", function () {
+                    var file = this.files[0];
+                    if (file) uploadFile(file);
+                });
+
+                function uploadFile(file) {
+                    var formData = new FormData();
+                    formData.append("file", file);
+
+                    $.ajax({
+                        url: "/Employee/UploadExcel",
+                        type: "POST",
+                        data: formData,
+                        contentType: false,
+                        processData: false,
+                        success: function () {
+                            DevExpress.ui.notify("Upload berhasil!", "success", 2000);
+                            $("#dataGrid").dxDataGrid("instance").refresh();
+                            fileInput.val("");
+                            $("#uploadModal").modal("hide");
+                        },
+                        error: function () {
+                            DevExpress.ui.notify("Upload gagal!", "error", 2000);
+                        }
+                    });
+                }
+
+                $("#dataGrid").dxDataGrid({
+                     dataSource: DevExpress.data.AspNet.createStore({
+                        key: "Id",
+                        loadUrl: "/Employee/GetList"
+                    }),
+                    keyExpr: 'Id',
+                    groupPanel: { visible: false },
+                    filterRow: { visible: true },
+                    searchPanel: { visible: false },
+                    sorting: { mode: "multiple" },
+                    rowAlternationEnabled: true,
+                    showRowLines: true,
+                    focusedRowEnabled: true,
+                    selection: { mode: "single" },
+                    showBorders: true,
+                    paging: { pageSize: 20 },
+                    pager: {
+                        visible: true,
+                        displayMode: "compact",
+                        showPageSizeSelector: true,
+                        allowedPageSizes: [20, 50, 100, "all"],
+                        showInfo: true,
+                        showNavigationButtons: true
+                    },
+                    columns: [
+                         {
+                            caption: "No",
+                            cellTemplate: function (cellElement, cellInfo) {
+                                cellElement.text(cellInfo.row.loadIndex+1)
+                            },
+                            width: 50,
+                            alignment: "center",
+                            allowSorting: false,
+                            allowFiltering: false
+                        },
+                        { dataField: "NIK", caption: "NIK", alignment: "center", width: "auto"},
+                        {
+                            dataField: "Name",
+                            caption: "Name",
+                            alignment: "center"
+                        },
+                        { dataField: "Grade", caption: "Grade", alignment: "center", width: "auto"},
+                        { dataField: "Department", caption: "Department",alignment: "center" },
+                        { dataField: "Division", caption: "Division", alignment: "center", width: "auto"},
+                        { dataField: "Salary", caption: "Salary", alignment: "center", width: "auto"},
+                    ]
+                });
+            });
+
+            function Delete() {
+                var dataGrid = $("#dataGrid").dxDataGrid("instance");
+                var selectedRowsData = dataGrid.getSelectedRowsData();
+                var data = selectedRowsData[0];
+                if (data == null) {
+                    Message('Please select data to delete', "i").show();
+                }
+                var id = data.Id;
+                var result = ConfirmDelete();
+
+                result.show().done(function (dialogResult) {
+                    if (dialogResult) {
+                        $.post("/Employee/Delete", { id: id })
+                            .done(function () {
+                                    $('#dataModal').modal('hide');
+                                    var dataGrid = $("#dataGrid").dxDataGrid("instance");
+                                    dataGrid.refresh();
+                            })
+                            .fail(function (xhr, status, error) {
+                                Message("Error deleting data", "e").show();
+                            });
+                    }
+                });
+        }
+    </script>
+
+}
